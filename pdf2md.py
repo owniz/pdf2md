@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pymupdf", "pymupdf4llm"]
+# dependencies = ["pymupdf>=2.3"]
 # ///
 """Convierte un PDF con texto a Markdown compacto para dárselo a una IA.
 
