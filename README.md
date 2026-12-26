@@ -11,12 +11,7 @@ Usa [`pymupdf4llm`](https://github.com/pymupdf/pymupdf4llm) y le añade:
 
 ## Requisitos
 
-- [`uv`](https://docs.astral.sh/uv/), que instala las dependencias de Python en la primera ejecución.
-- `pdftotext`, del paquete `poppler-utils`:
-
-```bash
-sudo apt install poppler-utils
-```
+Solo [`uv`](https://docs.astral.sh/uv/), que instala las dependencias de Python en la primera ejecución.
 
 ## Uso
 
@@ -27,6 +22,8 @@ cd pdf2md
 ```
 
 Crea `documento.md` junto al PDF. Si ya existe, lo sobrescribe.
+
+En Windows, lánzalo con `uv run pdf2md.py documento.pdf`. Solo se ha probado en Linux.
 
 Para dividirlo además por capítulos:
 

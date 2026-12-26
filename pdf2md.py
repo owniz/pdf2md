@@ -1,24 +1,22 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pymupdf4llm"]
+# dependencies = ["pymupdf", "pymupdf4llm"]
 # ///
 """Convierte un PDF con texto a Markdown compacto para dárselo a una IA.
 
     ./pdf2md.py documento.pdf             -> documento.md
     ./pdf2md.py documento.pdf --dividir   -> además documento/ con un .md por capítulo
-
-Necesita `pdftotext` (paquete poppler-utils).
 """
 import argparse
 import re
-import subprocess
 import sys
 import unicodedata
 from collections import Counter
 from pathlib import Path
 from statistics import median
 
+import pymupdf
 import pymupdf4llm
 
 HUECO = re.compile(r"(?<=\S) {3,}(?=\S)")
@@ -35,12 +33,40 @@ def compacto(texto):
     return re.sub(r"[\W_]+", "", re.sub(r"</?\w+>", "", texto)).lower()
 
 
+def pagina_layout(pagina):
+    """Texto de la página colocando cada palabra según su posición, con las columnas alineadas."""
+    palabras = [w[:5] for w in pagina.get_text("words")]
+    if not palabras:
+        return ""
+    # algo menos que la letra media, para que un texto ancho no empuje la columna siguiente
+    ancho = 0.9 * median((x1 - x0) / len(t) for x0, _, x1, _, t in palabras)
+    alto = median(y1 - y0 for _, y0, _, y1, _ in palabras)
+    filas = []  # [centro vertical, palabras]
+    for w in sorted(palabras, key=lambda w: w[1] + w[3]):
+        centro = (w[1] + w[3]) / 2
+        if filas and centro - filas[-1][0] < alto / 2:
+            filas[-1][1].append(w)
+        else:
+            filas.append([centro, [w]])
+    lineas, anterior = [], None
+    for centro, fila in filas:
+        if anterior is not None and centro - anterior > alto * 1.6:
+            lineas.append("")
+        anterior = centro
+        linea, fin = "", 0
+        for x0, _, x1, _, t in sorted(fila):
+            if not linea or x0 - fin > ancho * 3:  # hueco entre columnas
+                linea = linea.ljust(max(round(x0 / ancho), len(linea) + 3 if linea else 0))
+            else:
+                linea += " "
+            linea, fin = linea + t, x1
+        lineas.append(linea)
+    return "\n".join(lineas)
+
+
 def paginas_layout(pdf):
-    """Texto de cada página con las columnas alineadas como en el original."""
-    salida = subprocess.run(
-        ["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True
-    ).stdout
-    return salida.split("\f")[:-1]
+    with pymupdf.open(pdf) as doc:
+        return [pagina_layout(p) for p in doc]
 
 
 def quitar_repetidos(paginas):
